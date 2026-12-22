@@ -1,0 +1,36 @@
+name: Update Texas prize data
+
+on:
+  schedule:
+    - cron: '15 12 * * *'
+    - cron: '15 23 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: data
+
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the last data
+        run: |
+          mkdir -p out
+          git fetch origin data --depth=1 && git show origin/data:meta.json > out/meta.json || echo "no data yet"
+
+      - name: Build tx.json from the Texas Lottery's public data
+        run: python3 scraper/tx.py out
+
+      - name: Save to the data branch
+        run: |
+          cd out
+          git init -q -b data
+          git config user.name "tally-data"
+          git config user.email "tally-data@users.noreply.github.com"
+          git add tx.json meta.json
+          git commit -q -m "Texas prize data $(date -u +%F)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
